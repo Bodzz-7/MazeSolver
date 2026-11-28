@@ -1,0 +1,1202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maze Solver - five search algorithms</title>
+<style>
+:root {
+  --blue: #1f3b8c;
+  --blue-light: #dce6f1;
+  --dark: #222;
+  --grey: #667085;
+  --line: #d6dbe4;
+  --bg: #f4f6fa;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--dark);
+  font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+header {
+  background: var(--blue);
+  color: #fff;
+  padding: 14px 22px 12px;
+}
+header h1 {
+  margin: 0;
+  font-size: 24px;
+  letter-spacing: 0.3px;
+  font-weight: 700;
+}
+header p {
+  margin: 3px 0 0;
+  font-size: 13.5px;
+  color: #c9d6ee;
+}
+
+.wrap {
+  display: grid;
+  grid-template-columns: 226px minmax(300px, 1fr) 372px;
+  gap: 16px;
+  padding: 16px 18px 22px;
+  align-items: start;
+  max-width: 1500px;
+  margin: 0 auto;
+}
+
+.panel {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+}
+.panel h2 {
+  margin: 0 0 9px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.9px;
+  color: var(--grey);
+  font-weight: 700;
+}
+
+label.field {
+  display: block;
+  font-size: 13px;
+  color: var(--dark);
+  margin-bottom: 8px;
+}
+label.field span { display: block; margin-bottom: 3px; color: var(--grey); font-size: 12px; }
+
+input[type="number"] {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 14px;
+  font-family: inherit;
+  color: var(--dark);
+  background: #fff;
+}
+
+button {
+  font-family: inherit;
+  font-size: 14px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--dark);
+  padding: 7px 10px;
+  cursor: pointer;
+  width: 100%;
+}
+button:hover { background: #eef2f9; }
+button.primary {
+  background: #1f9d55;
+  border-color: #1f9d55;
+  color: #fff;
+  font-weight: 600;
+}
+button.primary:hover { background: #18824a; }
+button.warn {
+  background: #c0392b;
+  border-color: #c0392b;
+  color: #fff;
+  font-weight: 600;
+}
+button.warn:hover { background: #a93226; }
+
+.algo-grid { display: grid; gap: 6px; }
+.algo-grid button { text-align: left; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.algo-grid button small { color: var(--grey); font-size: 11px; font-weight: 400; }
+.algo-grid button.active {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: #fff;
+}
+.algo-grid button.active small { color: #c9d6ee; }
+
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+
+input[type="range"] { width: 100%; margin: 4px 0 2px; }
+
+.stage {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+canvas#maze {
+  display: block;
+  border-radius: 4px;
+  cursor: crosshair;
+  max-width: 100%;
+  touch-action: none;
+}
+.status {
+  margin-top: 9px;
+  font-size: 13px;
+  color: var(--grey);
+  min-height: 19px;
+  text-align: center;
+}
+.status b { color: var(--dark); }
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  table-layout: fixed;
+}
+th, td {
+  text-align: right;
+  padding: 5px 3px;
+  border-bottom: 1px solid #edf0f5;
+  white-space: nowrap;
+}
+th:first-child, td:first-child { text-align: left; }
+th {
+  color: var(--grey);
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: #f2f6fc; }
+tbody tr.active { background: var(--blue-light); }
+tbody tr.active td { font-weight: 600; }
+
+.charts { display: grid; gap: 10px; margin-top: 10px; }
+.chart-box { border: 1px solid #edf0f5; border-radius: 8px; padding: 6px 6px 2px; }
+.chart-box h3 {
+  margin: 0 0 2px 3px;
+  font-size: 11px;
+  color: var(--grey);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+canvas.chart { display: block; width: 100%; }
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  font-size: 12px;
+  color: var(--grey);
+  margin-top: 8px;
+}
+.legend i {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  margin-right: 4px;
+  vertical-align: -1px;
+}
+
+.hint {
+  font-size: 12px;
+  color: var(--grey);
+  line-height: 1.45;
+  margin: 8px 0 0;
+}
+
+@media (max-width: 1100px) {
+  .wrap { grid-template-columns: 1fr; }
+  .stage { order: -1; }
+}
+
+</style>
+</head>
+<body>
+<header>
+  <h1>Maze Solver</h1>
+  <p>BFS, DFS, UCS, Greedy and A* on the same grid maze - path, cells opened and time, side by side</p>
+</header>
+
+<div class="wrap">
+  <aside>
+    <div class="panel">
+      <h2>Maze</h2>
+      <label class="field"><span>Size (cells, odd)</span>
+        <input type="number" id="size" value="21" min="7" max="51" step="2">
+      </label>
+      <label class="field"><span>Seed (same seed = same maze)</span>
+        <input type="number" id="seed" value="7" min="0" step="1">
+      </label>
+      <button id="newMaze">New random maze</button>
+    </div>
+
+    <div class="panel" style="margin-top:14px">
+      <h2>Algorithm</h2>
+      <div class="algo-grid" id="algoGrid"></div>
+    </div>
+
+    <div class="panel" style="margin-top:14px">
+      <h2>Run</h2>
+      <button id="solve" class="primary">Solve</button>
+      <div class="row">
+        <button id="animate">Animate</button>
+        <button id="stop" class="warn">Stop</button>
+      </div>
+      <label class="field" style="margin-top:10px"><span>Animation speed</span>
+        <input type="range" id="speed" min="1" max="12" value="4">
+      </label>
+      <p class="hint">Left click a cell to move the start (S). Right click to move the goal (G).</p>
+    </div>
+  </aside>
+
+  <section class="stage">
+    <canvas id="maze" width="651" height="651"></canvas>
+    <div class="legend">
+      <span><i style="background:#1c1c1c"></i>wall</span>
+      <span><i style="background:#ffffff;border:1px solid #d6dbe4"></i>free</span>
+      <span><i style="background:#c9a86a"></i>mud (cost 3)</span>
+      <span><i style="background:#cfe3f7"></i>opened first</span>
+      <span><i style="background:#1f3b8c"></i>opened last</span>
+      <span><i style="background:#e5197a"></i>path</span>
+      <span><i style="background:#1f9d55"></i>start</span>
+      <span><i style="background:#d64545"></i>goal</span>
+    </div>
+    <div class="status" id="status">Press Solve.</div>
+  </section>
+
+  <aside>
+    <div class="panel">
+      <h2>Comparison</h2>
+      <table>
+        <thead>
+          <tr><th style="width:33%">Algorithm</th><th>Cost</th><th>Steps</th><th>Opened</th><th>Time</th><th>Best</th></tr>
+        </thead>
+        <tbody id="tbody">
+          <tr><td colspan="6" style="text-align:center;color:#98a2b3">No results yet</td></tr>
+        </tbody>
+      </table>
+      <p class="hint">Click a row to draw that algorithm on the maze.</p>
+    </div>
+
+    <div class="panel" style="margin-top:14px">
+      <h2>Charts</h2>
+      <div class="charts">
+        <div class="chart-box">
+          <h3>Cells opened</h3>
+          <canvas class="chart" id="chartOpened" width="320" height="150"></canvas>
+        </div>
+        <div class="chart-box">
+          <h3>Time (ms)</h3>
+          <canvas class="chart" id="chartTime" width="320" height="150"></canvas>
+        </div>
+      </div>
+      <p class="hint">Cost, steps and cells opened are the same numbers as the Python version for the same seed. Time is measured in your browser, so it is not comparable with the Python run.</p>
+    </div>
+  </aside>
+</div>
+
+<script>
+/* ============================================================
+   core.js - maze + the five search algorithms.
+   The random generator is a port of Python's random.Random(seed)
+   (Mersenne Twister, same seeding), so the same seed gives the
+   same maze here and in the Python version.
+   ============================================================ */
+
+/* ---------- Mersenne Twister, same numbers as Python ---------- */
+var MT_N = 624, MT_M = 397, MATRIX_A = 0x9908b0df;
+var UPPER_MASK = 0x80000000, LOWER_MASK = 0x7fffffff;
+
+function mtInitGenrand(mt, s) {
+  mt[0] = s >>> 0;
+  for (var i = 1; i < MT_N; i++) {
+    var prev = mt[i - 1];
+    mt[i] = (Math.imul(1812433253, (prev ^ (prev >>> 30))) + i) >>> 0;
+  }
+}
+
+function mtInitByArray(mt, key) {
+  mtInitGenrand(mt, 19650218);
+  var i = 1, j = 0;
+  var k = Math.max(MT_N, key.length);
+  for (; k; k--) {
+    var prev = mt[i - 1];
+    mt[i] = (((mt[i] ^ Math.imul(prev ^ (prev >>> 30), 1664525)) >>> 0) + key[j] + j) >>> 0;
+    i++; j++;
+    if (i >= MT_N) { mt[0] = mt[MT_N - 1]; i = 1; }
+    if (j >= key.length) j = 0;
+  }
+  for (k = MT_N - 1; k; k--) {
+    var prev2 = mt[i - 1];
+    mt[i] = (((mt[i] ^ Math.imul(prev2 ^ (prev2 >>> 30), 1566083941)) >>> 0) - i) >>> 0;
+    i++;
+    if (i >= MT_N) { mt[0] = mt[MT_N - 1]; i = 1; }
+  }
+  mt[0] = 0x80000000;
+}
+
+function Random(seed) {
+  this.mt = new Uint32Array(MT_N);
+  this.index = MT_N;
+  this.seed(seed);
+}
+
+Random.prototype.seed = function (seed) {
+  var n = Math.abs(Math.trunc(seed === undefined || seed === null ? 0 : seed));
+  var key = [];
+  if (n === 0) {
+    key.push(0);
+  } else {
+    while (n > 0) {
+      key.push(n % 4294967296);
+      n = Math.floor(n / 4294967296);
+    }
+  }
+  mtInitByArray(this.mt, key);
+  this.index = MT_N;
+};
+
+Random.prototype.twist = function () {
+  var mt = this.mt;
+  for (var i = 0; i < MT_N; i++) {
+    var y = ((mt[i] & UPPER_MASK) | (mt[(i + 1) % MT_N] & LOWER_MASK)) >>> 0;
+    var next = mt[(i + MT_M) % MT_N] ^ (y >>> 1);
+    if (y & 1) next = next ^ MATRIX_A;
+    mt[i] = next >>> 0;
+  }
+  this.index = 0;
+};
+
+Random.prototype.uint32 = function () {
+  if (this.index >= MT_N) this.twist();
+  var y = this.mt[this.index++];
+  y = (y ^ (y >>> 11)) >>> 0;
+  y = (y ^ ((y << 7) & 0x9d2c5680)) >>> 0;
+  y = (y ^ ((y << 15) & 0xefc60000)) >>> 0;
+  y = (y ^ (y >>> 18)) >>> 0;
+  return y;
+};
+
+/* Python's random.random() */
+Random.prototype.random = function () {
+  var a = this.uint32() >>> 5;
+  var b = this.uint32() >>> 6;
+  return (a * 67108864.0 + b) / 9007199254740992.0;
+};
+
+/* Python's getrandbits(k) for the small k we need (k <= 32) */
+Random.prototype.getrandbits = function (k) {
+  if (k <= 32) return this.uint32() >>> (32 - k);
+  var words = Math.ceil(k / 32);
+  var bits = BigInt(0);
+  for (var i = 0; i < words; i++) {
+    bits = bits | (BigInt(this.uint32()) << BigInt(32 * i));
+  }
+  return bits;
+};
+
+/* Python's _randbelow(n) */
+Random.prototype.randbelow = function (n) {
+  if (n <= 0) return 0;
+  var k = n.toString(2).length;
+  var r = this.getrandbits(k);
+  while (Number(r) >= n) r = this.getrandbits(k);
+  return Number(r);
+};
+
+Random.prototype.choice = function (seq) {
+  return seq[this.randbelow(seq.length)];
+};
+
+/* Python's random.shuffle */
+Random.prototype.shuffle = function (arr) {
+  for (var i = arr.length - 1; i > 0; i--) {
+    var j = this.randbelow(i + 1);
+    var tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+  }
+  return arr;
+};
+
+/* ---------- the maze ---------- */
+var WALL = "#", FREE = ".", MUD = "~", START = "S", GOAL = "G";
+var MUD_COST = 3;
+var MUD_CHANCE = 0.12;
+
+function Maze(grid, start, goal) {
+  this.grid = grid;
+  this.rows = grid.length;
+  this.cols = grid[0].length;
+  this.start = start;
+  this.goal = goal;
+}
+
+Maze.prototype.inside = function (cell) {
+  return cell[0] >= 0 && cell[0] < this.rows && cell[1] >= 0 && cell[1] < this.cols;
+};
+
+Maze.prototype.isWall = function (cell) {
+  return this.grid[cell[0]][cell[1]] === WALL;
+};
+
+Maze.prototype.stepCost = function (cell) {
+  return this.grid[cell[0]][cell[1]] === MUD ? MUD_COST : 1;
+};
+
+Maze.prototype.neighbors = function (cell) {
+  var r = cell[0], c = cell[1];
+  var moves = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+  var out = [];
+  for (var i = 0; i < moves.length; i++) {
+    var nxt = [r + moves[i][0], c + moves[i][1]];
+    if (this.inside(nxt) && !this.isWall(nxt)) out.push([nxt, this.stepCost(nxt)]);
+  }
+  return out;
+};
+
+Maze.prototype.clone = function () {
+  var g = [];
+  for (var r = 0; r < this.rows; r++) g.push(this.grid[r].slice());
+  return new Maze(g, this.start.slice(), this.goal.slice());
+};
+
+Maze.prototype.toText = function () {
+  var lines = [];
+  for (var r = 0; r < this.rows; r++) {
+    var row = "";
+    for (var c = 0; c < this.cols; c++) {
+      if (r === this.start[0] && c === this.start[1]) row += START;
+      else if (r === this.goal[0] && c === this.goal[1]) row += GOAL;
+      else row += this.grid[r][c];
+    }
+    lines.push(row);
+  }
+  return lines.join("\n");
+};
+
+/* Same four steps as the Python generate_maze */
+function generateMaze(rows, cols, seed, mudChance, loops) {
+  mudChance = mudChance === undefined ? MUD_CHANCE : mudChance;
+  loops = loops === undefined ? 0.10 : loops;
+  var rng = new Random(seed);
+  if (rows % 2 === 0) rows += 1;
+  if (cols % 2 === 0) cols += 1;
+
+  var grid = [];
+  for (var r = 0; r < rows; r++) {
+    var line = [];
+    for (var c = 0; c < cols; c++) line.push(WALL);
+    grid.push(line);
+  }
+  grid[1][1] = FREE;
+  var stack = [[1, 1]];
+  var dirs = [[-2, 0], [2, 0], [0, -2], [0, 2]];
+
+  while (stack.length) {
+    var cur = stack[stack.length - 1];
+    var cr = cur[0], cc = cur[1];
+    var options = [];
+    for (var d = 0; d < dirs.length; d++) {
+      var nr = cr + dirs[d][0], nc = cc + dirs[d][1];
+      if (nr > 0 && nr < rows - 1 && nc > 0 && nc < cols - 1 && grid[nr][nc] === WALL) {
+        options.push([nr, nc, cr + dirs[d][0] / 2, cc + dirs[d][1] / 2]);
+      }
+    }
+    if (!options.length) { stack.pop(); continue; }
+    var pick = rng.choice(options);
+    grid[pick[2]][pick[3]] = FREE;
+    grid[pick[0]][pick[1]] = FREE;
+    stack.push([pick[0], pick[1]]);
+  }
+
+  /* step 3: open a few walls so there is more than one path */
+  var innerWalls = [];
+  for (var r2 = 1; r2 < rows - 1; r2++) {
+    for (var c2 = 1; c2 < cols - 1; c2++) {
+      if (grid[r2][c2] !== WALL) continue;
+      var upDown = grid[r2 - 1][c2] !== WALL && grid[r2 + 1][c2] !== WALL;
+      var leftRight = grid[r2][c2 - 1] !== WALL && grid[r2][c2 + 1] !== WALL;
+      if (upDown || leftRight) innerWalls.push([r2, c2]);
+    }
+  }
+  rng.shuffle(innerWalls);
+  var openCount = Math.trunc(innerWalls.length * loops);
+  for (var w = 0; w < openCount; w++) grid[innerWalls[w][0]][innerWalls[w][1]] = FREE;
+
+  var start = [1, 1];
+  var goal = [rows - 2, cols - 2];
+
+  /* step 4: mud */
+  for (var r3 = 0; r3 < rows; r3++) {
+    for (var c3 = 0; c3 < cols; c3++) {
+      if (grid[r3][c3] !== FREE) continue;
+      if (r3 === start[0] && c3 === start[1]) continue;
+      if (r3 === goal[0] && c3 === goal[1]) continue;
+      if (rng.random() < mudChance) grid[r3][c3] = MUD;
+    }
+  }
+
+  return new Maze(grid, start, goal);
+}
+
+/* ---------- the five algorithms ---------- */
+function manhattan(a, b) {
+  return Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]);
+}
+
+function key(cell) {
+  return cell[0] + "," + cell[1];
+}
+
+function newResult(name) {
+  return {
+    name: name,
+    found: false,
+    path: [],
+    cost: 0,
+    steps: 0,
+    expanded: 0,
+    visitedOrder: [],
+    timeMs: 0
+  };
+}
+
+function finish(result, parent, maze, startTime) {
+  result.timeMs = (nowMs() - startTime);
+  if (!parent.has(key(maze.goal))) return result;
+  var cell = maze.goal;
+  var path = [];
+  while (cell !== null && cell !== undefined) {
+    path.push(cell);
+    var p = parent.get(key(cell));
+    cell = (p === undefined) ? null : p;
+  }
+  path.reverse();
+  result.path = path;
+  result.found = true;
+  result.steps = path.length - 1;
+  var cost = 0;
+  for (var i = 1; i < path.length; i++) cost += maze.stepCost(path[i]);
+  result.cost = cost;
+  return result;
+}
+
+function nowMs() {
+  if (typeof performance !== "undefined" && performance.now) return performance.now();
+  return Date.now();
+}
+
+/* a tiny priority queue ordered by (first, second, ...) like Python's heap tuples */
+function Heap() { this.items = []; }
+Heap.prototype.less = function (a, b) {
+  for (var i = 0; i < Math.min(a.k.length, b.k.length); i++) {
+    if (a.k[i] !== b.k[i]) return a.k[i] < b.k[i];
+  }
+  return false;
+};
+Heap.prototype.push = function (k, value) {
+  var node = { k: k, v: value };
+  this.items.push(node);
+  var i = this.items.length - 1;
+  while (i > 0) {
+    var parent = (i - 1) >> 1;
+    if (this.less(this.items[i], this.items[parent])) {
+      var t = this.items[i]; this.items[i] = this.items[parent]; this.items[parent] = t;
+      i = parent;
+    } else break;
+  }
+};
+Heap.prototype.pop = function () {
+  if (!this.items.length) return null;
+  var top = this.items[0];
+  var last = this.items.pop();
+  if (this.items.length) {
+    this.items[0] = last;
+    var i = 0;
+    for (;;) {
+      var l = 2 * i + 1, r = 2 * i + 2, best = i;
+      if (l < this.items.length && this.less(this.items[l], this.items[best])) best = l;
+      if (r < this.items.length && this.less(this.items[r], this.items[best])) best = r;
+      if (best === i) break;
+      var t = this.items[i]; this.items[i] = this.items[best]; this.items[best] = t;
+      i = best;
+    }
+  }
+  return top.v;
+};
+Heap.prototype.size = function () { return this.items.length; };
+
+function bfs(maze) {
+  var t0 = nowMs();
+  var result = newResult("BFS");
+  var queue = [maze.start];
+  var head = 0;
+  var parent = new Map();
+  parent.set(key(maze.start), null);
+
+  while (head < queue.length) {
+    var cell = queue[head++];
+    result.expanded++;
+    result.visitedOrder.push(cell);
+    if (cell[0] === maze.goal[0] && cell[1] === maze.goal[1]) break;
+    var nb = maze.neighbors(cell);
+    for (var i = 0; i < nb.length; i++) {
+      var nxt = nb[i][0];
+      if (!parent.has(key(nxt))) {
+        parent.set(key(nxt), cell);
+        queue.push(nxt);
+      }
+    }
+  }
+  return finish(result, parent, maze, t0);
+}
+
+function dfs(maze) {
+  var t0 = nowMs();
+  var result = newResult("DFS");
+  var stack = [maze.start];
+  var parent = new Map();
+  parent.set(key(maze.start), null);
+
+  while (stack.length) {
+    var cell = stack.pop();
+    result.expanded++;
+    result.visitedOrder.push(cell);
+    if (cell[0] === maze.goal[0] && cell[1] === maze.goal[1]) break;
+    var nb = maze.neighbors(cell);
+    for (var i = 0; i < nb.length; i++) {
+      var nxt = nb[i][0];
+      if (!parent.has(key(nxt))) {
+        parent.set(key(nxt), cell);
+        stack.push(nxt);
+      }
+    }
+  }
+  return finish(result, parent, maze, t0);
+}
+
+function ucs(maze) {
+  var t0 = nowMs();
+  var result = newResult("UCS");
+  var counter = 0;
+  var heap = new Heap();
+  heap.push([0, counter], { cell: maze.start, cost: 0 });
+  var best = new Map([[key(maze.start), 0]]);
+  var parent = new Map([[key(maze.start), null]]);
+  var done = new Set();
+
+  while (heap.size()) {
+    var item = heap.pop();
+    var cell = item.cell, cost = item.cost;
+    if (done.has(key(cell))) continue;
+    done.add(key(cell));
+    result.expanded++;
+    result.visitedOrder.push(cell);
+    if (cell[0] === maze.goal[0] && cell[1] === maze.goal[1]) break;
+    var nb = maze.neighbors(cell);
+    for (var i = 0; i < nb.length; i++) {
+      var nxt = nb[i][0], step = nb[i][1];
+      var newCost = cost + step;
+      if (!best.has(key(nxt)) || newCost < best.get(key(nxt))) {
+        best.set(key(nxt), newCost);
+        parent.set(key(nxt), cell);
+        counter++;
+        heap.push([newCost, counter], { cell: nxt, cost: newCost });
+      }
+    }
+  }
+  return finish(result, parent, maze, t0);
+}
+
+function greedy(maze) {
+  var t0 = nowMs();
+  var result = newResult("Greedy");
+  var counter = 0;
+  var heap = new Heap();
+  heap.push([manhattan(maze.start, maze.goal), counter], maze.start);
+  var parent = new Map([[key(maze.start), null]]);
+  var done = new Set();
+
+  while (heap.size()) {
+    var cell = heap.pop();
+    if (done.has(key(cell))) continue;
+    done.add(key(cell));
+    result.expanded++;
+    result.visitedOrder.push(cell);
+    if (cell[0] === maze.goal[0] && cell[1] === maze.goal[1]) break;
+    var nb = maze.neighbors(cell);
+    for (var i = 0; i < nb.length; i++) {
+      var nxt = nb[i][0];
+      if (!done.has(key(nxt)) && !parent.has(key(nxt))) {
+        parent.set(key(nxt), cell);
+        counter++;
+        heap.push([manhattan(nxt, maze.goal), counter], nxt);
+      }
+    }
+  }
+  return finish(result, parent, maze, t0);
+}
+
+function astar(maze) {
+  var t0 = nowMs();
+  var result = newResult("A*");
+  var counter = 0;
+  var heap = new Heap();
+  heap.push([manhattan(maze.start, maze.goal), counter, 0], { cell: maze.start, cost: 0 });
+  var best = new Map([[key(maze.start), 0]]);
+  var parent = new Map([[key(maze.start), null]]);
+  var done = new Set();
+
+  while (heap.size()) {
+    var item = heap.pop();
+    var cell = item.cell, cost = item.cost;
+    if (done.has(key(cell))) continue;
+    done.add(key(cell));
+    result.expanded++;
+    result.visitedOrder.push(cell);
+    if (cell[0] === maze.goal[0] && cell[1] === maze.goal[1]) break;
+    var nb = maze.neighbors(cell);
+    for (var i = 0; i < nb.length; i++) {
+      var nxt = nb[i][0], step = nb[i][1];
+      var newCost = cost + step;
+      if (!best.has(key(nxt)) || newCost < best.get(key(nxt))) {
+        best.set(key(nxt), newCost);
+        parent.set(key(nxt), cell);
+        counter++;
+        heap.push([newCost + manhattan(nxt, maze.goal), counter, newCost], { cell: nxt, cost: newCost });
+      }
+    }
+  }
+  return finish(result, parent, maze, t0);
+}
+
+var ALGORITHMS = [
+  { name: "BFS", label: "BFS", fn: bfs, hint: "fewest steps" },
+  { name: "DFS", label: "DFS", fn: dfs, hint: "deep first" },
+  { name: "UCS", label: "UCS", fn: ucs, hint: "cheapest path" },
+  { name: "Greedy", label: "Greedy", fn: greedy, hint: "heuristic only" },
+  { name: "A*", label: "A*", fn: astar, hint: "cost + heuristic" }
+];
+
+function runAlgorithm(name, maze) {
+  for (var i = 0; i < ALGORITHMS.length; i++) {
+    if (ALGORITHMS[i].name === name) return ALGORITHMS[i].fn(maze);
+  }
+  throw new Error("unknown algorithm " + name);
+}
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = { Random: Random, Maze: Maze, generateMaze: generateMaze, runAlgorithm: runAlgorithm, ALGORITHMS: ALGORITHMS, manhattan: manhattan };
+}
+
+</script>
+<script>
+/* ============================================================
+   ui.js - the page: controls, canvas drawing, animation,
+   comparison table and the two charts.
+   ============================================================ */
+
+var state = {
+  maze: null,
+  size: 21,
+  seed: 7,
+  algo: "A*",
+  results: {},        /* name -> result */
+  shown: null,        /* the result drawn on the canvas */
+  cell: 30,
+  animTimer: null,
+  animating: false,
+  pathProgress: 1
+};
+
+var COLORS = {
+  wall: "#1c1c1c",
+  free: "#ffffff",
+  mud: "#c9a86a",
+  path: "#e5197a",
+  start: "#1f9d55",
+  goal: "#d64545",
+  visitedFrom: [207, 227, 247],
+  visitedTo: [31, 59, 140]
+};
+
+function $(id) { return document.getElementById(id); }
+
+function lerpColor(t) {
+  var a = COLORS.visitedFrom, b = COLORS.visitedTo;
+  var r = Math.round(a[0] + (b[0] - a[0]) * t);
+  var g = Math.round(a[1] + (b[1] - a[1]) * t);
+  var bl = Math.round(a[2] + (b[2] - a[2]) * t);
+  return "rgb(" + r + "," + g + "," + bl + ")";
+}
+
+/* ---------------- maze ---------------- */
+function buildMaze(seed, size) {
+  stopAnimation();
+  state.seed = seed;
+  state.size = size;
+  state.maze = generateMaze(size, size, seed);
+  state.results = {};
+  state.shown = null;
+  var canvas = $("maze");
+  var maxPx = 660;
+  state.cell = Math.max(6, Math.floor(maxPx / state.maze.cols));
+  canvas.width = state.cell * state.maze.cols;
+  canvas.height = state.cell * state.maze.rows;
+  draw();
+  renderTable();
+  setStatus("New maze " + state.maze.cols + " x " + state.maze.rows + ", seed " + seed + ". Press Solve.");
+}
+
+/* ---------------- drawing ---------------- */
+function draw(visitedOrder, path, pathProgress) {
+  var maze = state.maze;
+  if (!maze) return;
+  var canvas = $("maze");
+  var ctx = canvas.getContext("2d");
+  var cell = state.cell;
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  for (var r = 0; r < maze.rows; r++) {
+    for (var c = 0; c < maze.cols; c++) {
+      var ch = maze.grid[r][c];
+      ctx.fillStyle = ch === "#" ? COLORS.wall : (ch === "~" ? COLORS.mud : COLORS.free);
+      ctx.fillRect(c * cell, r * cell, cell, cell);
+    }
+  }
+
+  if (visitedOrder && visitedOrder.length) {
+    var n = visitedOrder.length;
+    for (var i = 0; i < n; i++) {
+      var v = visitedOrder[i];
+      ctx.fillStyle = lerpColor(n === 1 ? 0 : i / (n - 1));
+      ctx.fillRect(v[1] * cell, v[0] * cell, cell, cell);
+    }
+  }
+
+  if (path && path.length > 1) {
+    var upto = pathProgress === undefined ? path.length : Math.max(2, Math.round(path.length * pathProgress));
+    ctx.strokeStyle = COLORS.path;
+    ctx.lineWidth = Math.max(2, Math.round(cell * 0.28));
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    for (var p = 0; p < upto && p < path.length; p++) {
+      var x = path[p][1] * cell + cell / 2;
+      var y = path[p][0] * cell + cell / 2;
+      if (p === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+
+  drawMark(ctx, maze.start, COLORS.start, "S", cell);
+  drawMark(ctx, maze.goal, COLORS.goal, "G", cell);
+}
+
+function drawMark(ctx, pos, color, letter, cell) {
+  ctx.fillStyle = color;
+  ctx.fillRect(pos[1] * cell + 1, pos[0] * cell + 1, cell - 2, cell - 2);
+  if (cell >= 14) {
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold " + Math.round(cell * 0.62) + "px Segoe UI, Arial";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(letter, pos[1] * cell + cell / 2, pos[0] * cell + cell / 2 + 1);
+  }
+}
+
+function setStatus(html) { $("status").innerHTML = html; }
+
+/* ---------------- solving ---------------- */
+function solve() {
+  if (!state.maze) return;
+  stopAnimation();
+  var names = state.algo === "All" ? ["BFS", "DFS", "UCS", "Greedy", "A*"] : [state.algo];
+  state.results = {};
+  for (var i = 0; i < names.length; i++) {
+    /* run twice and keep the faster time: the first run of a fresh
+       algorithm includes the engine warming up, which is not the algorithm */
+    var first = runAlgorithm(names[i], state.maze);
+    var second = runAlgorithm(names[i], state.maze);
+    second.timeMs = Math.min(first.timeMs, second.timeMs);
+    state.results[names[i]] = second;
+  }
+  var showName = state.results[state.algo] ? state.algo : "A*";
+  state.shown = state.results[showName];
+  draw(state.shown.visitedOrder, state.shown.path, 1);
+  renderTable();
+  renderCharts();
+  describe(state.shown);
+}
+
+function fmtTime(ms) {
+  return ms < 0.005 ? "<0.01" : ms.toFixed(2);
+}
+
+function describe(res) {
+  if (!res) return;
+  var text = "<b>" + res.name + "</b> &middot; cost " + res.cost + " &middot; " + res.steps +
+    " steps &middot; " + res.expanded + " cells opened &middot; " + fmtTime(res.timeMs) + " ms";
+  setStatus(text);
+}
+
+function animate() {
+  if (!state.maze) return;
+  stopAnimation();
+  if (!state.shown) solve();
+  var res = state.shown;
+  if (!res) return;
+
+  var order = res.visitedOrder;
+  var chunk = Math.max(1, parseInt($("speed").value, 10));
+  var i = 0;
+  state.animating = true;
+  $("animate").textContent = "Animating...";
+  setStatus("<b>" + res.name + "</b> &middot; searching... " + 0 + " / " + order.length + " cells");
+
+  function step() {
+    if (!state.animating) return;
+    i = Math.min(order.length, i + chunk);
+    draw(order.slice(0, i), null, 0);
+    setStatus("<b>" + res.name + "</b> &middot; searching... " + i + " / " + order.length + " cells");
+    if (i < order.length) {
+      state.animTimer = setTimeout(step, 16);
+    } else {
+      var pathSteps = res.path.length;
+      var j = 0;
+      function pathStep() {
+        if (!state.animating) return;
+        j = Math.min(pathSteps, j + 1);
+        draw(order, res.path, j / Math.max(1, pathSteps));
+        if (j < pathSteps) {
+          state.animTimer = setTimeout(pathStep, Math.max(8, 400 / Math.max(1, pathSteps)));
+        } else {
+          state.animating = false;
+          $("animate").textContent = "Animate";
+          describe(res);
+        }
+      }
+      pathStep();
+    }
+  }
+  step();
+}
+
+function stopAnimation() {
+  if (state.animTimer) clearTimeout(state.animTimer);
+  state.animTimer = null;
+  state.animating = false;
+  var btn = $("animate");
+  if (btn) btn.textContent = "Animate";
+}
+
+/* ---------------- table ---------------- */
+function renderTable() {
+  var body = $("tbody");
+  body.innerHTML = "";
+  var names = Object.keys(state.results);
+  if (!names.length) {
+    var tr0 = document.createElement("tr");
+    tr0.innerHTML = "<td colspan='6' style='text-align:center;color:#98a2b3'>No results yet</td>";
+    body.appendChild(tr0);
+    return;
+  }
+  var order = ["BFS", "DFS", "UCS", "Greedy", "A*"];
+  var best = Math.min.apply(null, names.map(function (n) { return state.results[n].cost; }));
+  order.forEach(function (name) {
+    var res = state.results[name];
+    if (!res) return;
+    var tr = document.createElement("tr");
+    if (state.shown && state.shown.name === name) tr.className = "active";
+    tr.innerHTML = "<td>" + name + "</td><td>" + res.cost + "</td><td>" + res.steps +
+      "</td><td>" + res.expanded + "</td><td>" + fmtTime(res.timeMs) +
+      "</td><td>" + (res.cost === best ? "yes" : "no") + "</td>";
+    tr.addEventListener("click", function () {
+      stopAnimation();
+      state.shown = res;
+      draw(res.visitedOrder, res.path, 1);
+      renderTable();
+      describe(res);
+    });
+    body.appendChild(tr);
+  });
+}
+
+/* ---------------- charts ---------------- */
+function renderCharts() {
+  drawBarChart($("chartOpened"), "Cells opened", Object.keys(state.results).map(function (n) {
+    return { label: n, value: state.results[n].expanded };
+  }), "#3b6fd4");
+  drawBarChart($("chartTime"), "Time (ms)", Object.keys(state.results).map(function (n) {
+    return { label: n, value: state.results[n].timeMs };
+  }), "#7b4fd0");
+}
+
+function drawBarChart(canvas, title, data, color) {
+  var ctx = canvas.getContext("2d");
+  var W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  if (!data.length) return;
+  var padLeft = 30, padBottom = 20, padTop = 10, padRight = 8;
+  var plotW = W - padLeft - padRight;
+  var plotH = H - padTop - padBottom;
+  var maxVal = Math.max.apply(null, data.map(function (d) { return d.value; }));
+  if (maxVal <= 0) maxVal = 1;
+
+  ctx.strokeStyle = "#e6e9f0";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(padLeft, padTop);
+  ctx.lineTo(padLeft, padTop + plotH);
+  ctx.lineTo(padLeft + plotW, padTop + plotH);
+  ctx.stroke();
+
+  ctx.fillStyle = "#98a2b3";
+  ctx.font = "10px Segoe UI, Arial";
+  ctx.textAlign = "right";
+  ctx.textBaseline = "middle";
+  ctx.fillText(fmtNum(maxVal), padLeft - 4, padTop + 4);
+  ctx.fillText("0", padLeft - 4, padTop + plotH);
+
+  var slot = plotW / data.length;
+  var barW = slot * 0.62;
+  for (var i = 0; i < data.length; i++) {
+    var d = data[i];
+    var h = (d.value / maxVal) * (plotH - 6);
+    var x = padLeft + slot * i + (slot - barW) / 2;
+    var y = padTop + plotH - h;
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, barW, h);
+    ctx.fillStyle = "#475467";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "bottom";
+    ctx.fillText(fmtNum(d.value), x + barW / 2, y - 2);
+    ctx.fillStyle = "#667085";
+    ctx.textBaseline = "top";
+    ctx.fillText(d.label, x + barW / 2, padTop + plotH + 4);
+  }
+}
+
+function fmtNum(v) {
+  if (v >= 100) return String(Math.round(v));
+  if (v >= 10) return String(Math.round(v * 10) / 10);
+  return String(Math.round(v * 100) / 100);
+}
+
+/* ---------------- events ---------------- */
+function selectAlgorithm(name) {
+  state.algo = name;
+  var buttons = document.querySelectorAll(".algo-grid button");
+  for (var i = 0; i < buttons.length; i++) {
+    buttons[i].classList.toggle("active", buttons[i].getAttribute("data-algo") === name);
+  }
+  if (name !== "All" && state.maze) {
+    state.shown = state.results[name] || null;
+    if (state.shown) { draw(state.shown.visitedOrder, state.shown.path, 1); describe(state.shown); }
+  }
+  renderTable();
+}
+
+function cellFromEvent(ev) {
+  var canvas = $("maze");
+  var rect = canvas.getBoundingClientRect();
+  var scale = canvas.width / rect.width;
+  var x = (ev.clientX - rect.left) * scale;
+  var y = (ev.clientY - rect.top) * scale;
+  var c = Math.floor(x / state.cell);
+  var r = Math.floor(y / state.cell);
+  if (r < 0 || c < 0 || r >= state.maze.rows || c >= state.maze.cols) return null;
+  return [r, c];
+}
+
+function setPoint(kind, ev) {
+  if (!state.maze) return;
+  var cell = cellFromEvent(ev);
+  if (!cell) return;
+  if (state.maze.isWall(cell)) { setStatus("That cell is a wall. Click a free or mud cell."); return; }
+  var other = kind === "start" ? state.maze.goal : state.maze.start;
+  if (cell[0] === other[0] && cell[1] === other[1]) { setStatus("Start and goal must be different cells."); return; }
+  if (kind === "start") state.maze.start = cell; else state.maze.goal = cell;
+  stopAnimation();
+  state.results = {};
+  state.shown = null;
+  draw();
+  renderTable();
+  renderCharts();
+  setStatus((kind === "start" ? "Start" : "Goal") + " moved to row " + (cell[0] + 1) + ", column " +
+    (cell[1] + 1) + ". Press Solve.");
+}
+
+function wire() {
+  var grid = $("algoGrid");
+  ["BFS", "DFS", "UCS", "Greedy", "A*", "All"].forEach(function (name) {
+    var b = document.createElement("button");
+    b.setAttribute("data-algo", name);
+    b.innerHTML = "<span>" + name + "</span><small>" +
+      (name === "All" ? "compare all five" : hintFor(name)) + "</small>";
+    b.addEventListener("click", function () { selectAlgorithm(name); });
+    grid.appendChild(b);
+  });
+
+  $("newMaze").addEventListener("click", function () {
+    var size = parseInt($("size").value, 10) || 21;
+    size = Math.max(7, Math.min(51, size));
+    $("size").value = size;
+    var seedRaw = $("seed").value.trim();
+    var seed = seedRaw === "" ? Math.floor(Math.random() * 100000) : parseInt(seedRaw, 10);
+    if (isNaN(seed)) seed = 0;
+    $("seed").value = seed;
+    buildMaze(seed, size);
+  });
+
+  $("solve").addEventListener("click", solve);
+  $("animate").addEventListener("click", animate);
+  $("stop").addEventListener("click", function () {
+    stopAnimation();
+    if (state.shown) { draw(state.shown.visitedOrder, state.shown.path, 1); describe(state.shown); }
+  });
+
+  var canvas = $("maze");
+  canvas.addEventListener("click", function (ev) { setPoint("start", ev); });
+  canvas.addEventListener("contextmenu", function (ev) { ev.preventDefault(); setPoint("goal", ev); });
+}
+
+function hintFor(name) {
+  for (var i = 0; i < ALGORITHMS.length; i++) if (ALGORITHMS[i].name === name) return ALGORITHMS[i].hint;
+  return "";
+}
+
+/* ---------------- start ---------------- */
+function start() {
+  wire();
+  var params = new URLSearchParams(window.location.search);
+  var size = parseInt(params.get("size"), 10) || 21;
+  var seed = params.has("seed") ? parseInt(params.get("seed"), 10) : 7;
+  size = Math.max(7, Math.min(51, size));
+  if (isNaN(seed)) seed = 0;
+  $("size").value = size;
+  $("seed").value = seed;
+  var algo = params.get("algo");
+  state.algo = algo && (algo === "All" || hintFor(algo)) ? algo : "A*";
+  selectAlgorithm(state.algo);
+  buildMaze(seed, size);
+  if (params.get("solve") === "1") solve();
+  if (params.get("animate") === "1") { solve(); animate(); }
+}
+
+if (typeof document !== "undefined") {
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
+}
+
+</script>
+</body>
+</html>
